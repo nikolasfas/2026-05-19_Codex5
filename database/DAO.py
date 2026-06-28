@@ -1,81 +1,70 @@
 from database.DB_connect import DBConnect
 from model.customer import Customer
+from model.playlist import Playlist
+from model.track import Track
 
 
 class DAO():
     @staticmethod
-    def getAllCountries():
+    def getAllPlylists():
         conn = DBConnect.get_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = """select distinct Country 
-                    from customer c 
-                    order by Country asc """
+        query = """select *
+                from playlist p """
 
         cursor.execute(query)
         res = []
         for row in cursor:
-            res.append(row["Country"])
+            res.append(Playlist(**row))
 
         cursor.close()
         conn.close()
         return res
 
     @staticmethod
-    def getAllCustomers(country, S):
+    def getAllTracks(PlaylistId, S):
         conn = DBConnect.get_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = """select c.CustomerId , c.FirstName , c.LastName , c.Phone , c.Email
-                    from customer c , invoice i , invoiceline i2 , track t 
-                    where c.CustomerId = i.CustomerId 
-                    and i.InvoiceId = i2.InvoiceId 
+        query = """select t.TrackId , t.Name , t.Milliseconds , t.AlbumId , a.ArtistId , count(distinct i.CustomerId) as qClient
+                    from invoice i , invoiceline i2 , track t , playlisttrack p , album a 
+                    where i.InvoiceId = i2.InvoiceId 
                     and i2.TrackId = t.TrackId 
-                    and c.Country =  %s
-                    group by c.CustomerId 
-                    having count(distinct t.GenreId) >= %s
+                    and t.TrackId = p.TrackId 
+                    and t.AlbumId = a.AlbumId 
+                    and p.PlaylistId =  %s
+                    group by t.TrackId 
+                    having count(distinct i.CustomerId) >= %s
                     """
 
-        cursor.execute(query, (country, S,))
+        cursor.execute(query, (PlaylistId, S,))
         res = []
         for row in cursor:
-            res.append(Customer(**row))
+            res.append(Track(**row))
 
         cursor.close()
         conn.close()
         return res
 
     @staticmethod
-    def getAllStats(country, customerTracks, customerGenres):
+    def getClients4Track(TrackId):
         conn = DBConnect.get_connection()
         cursor = conn.cursor(dictionary=True)
 
-        query = """select distinct c.CustomerId , a.ArtistId , t.GenreId 
-                    from customer c , invoice i , invoiceline i2 , track t , album a 
-                    where c.CustomerId = i.CustomerId 
-                    and i.InvoiceId = i2.InvoiceId 
-                    and i2.TrackId = t.TrackId 
-                    and t.AlbumId = a.AlbumId 
-                    and c.Country =  %s"""
+        query = """select distinct i.CustomerId 
+                    from invoice i , invoiceline i2 , track t
+                    where i.InvoiceId = i2.InvoiceId 
+                    and i2.TrackId = t.TrackId
+                    and t.TrackId = %s
+                                    """
 
-        cursor.execute(query, (country,))
-
+        cursor.execute(query, (TrackId,))
+        res = []
         for row in cursor:
-            customerId = row["CustomerId"]
-            artistId = row["ArtistId"]
-            genreId = row["GenreId"]
-
-            if customerId in customerTracks:
-                customerTracks[customerId].append(artistId)
-            else:
-                customerTracks[customerId] = [artistId]
-            if customerId in customerGenres:
-                customerGenres[customerId].append(genreId)
-            else:
-                customerGenres[customerId] = [genreId]
-
+            res.append(row["CustomerId"])
 
         cursor.close()
         conn.close()
-        return customerTracks, customerGenres
+        return res
 

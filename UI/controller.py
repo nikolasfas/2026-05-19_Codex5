@@ -12,13 +12,6 @@ class Controller:
     def handleCreaGrafo(self, e):
         pass
 
-    def fillDdCountires(self):
-        countries = self._model.getCountires()
-        for country in countries:
-            self._view._ddCountry.options.append(
-                ft.dropdown.Option(country)
-            )
-
 
     def handleCammino(self,e):
         pass
